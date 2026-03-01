@@ -1,1 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Vibras Positivas Taxi - App</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --primary: #ffcc00; --secondary: #000000; --success: #28a745; --danger: #dc3545; --taxi-yellow: #ffcc00; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        body { font-family: 'Poppins', sans-serif; height: 100vh; background: #f0f0f0; overflow: hidden; position: relative; }
+        #map { position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: 1; background: #e5e3df; }
 
+        .btn-admin-top { 
+            position: absolute; top: 15px; right: 15px; z-index: 2000;
+            background: rgba(255, 255, 255, 0.9); border: 1px solid #ddd;
+            width: 45px; height: 45px; border-radius: 50%; font-size: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2); cursor: pointer;
+        }
+
+        .panel { 
+            position: absolute; bottom: 0; left: 0; width: 100%; background: white; 
+            z-index: 1000; padding: 10px 20px 25px 20px; border-radius: 25px 25px 0 0; 
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.2); transition: height 0.3s ease;
+            height: 40vh; overflow-y: auto;
+        }
+
+        .handle { width: 50px; height: 6px; background: #ddd; border-radius: 10px; margin: 0 auto 15px auto; }
+        h2 { font-size: 1.1rem; text-align: center; margin-bottom: 10px; color: #333; }
+        input { width: 100%; padding: 12px; margin: 5px 0; border: 2px solid #eee; border-radius: 12px; font-size: 16px; outline: none; }
+        
+        button { width: 100%; padding: 14px; border: none; border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+        
+        .btn-yellow { background: var(--primary); color: #000; }
+        .btn-blue { background: #007bff; color: white; }
+        .btn-ws { background: #25d366; color: white; }
+        .btn-back { background: #444; color: white; margin-top: 5px; }
+        .btn-disabled { background: #ccc !important; color: #666 !important; cursor: not-allowed; }
+
+        .table-container { width: 100%; margin-top: 10px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
+        .hidden { display: none !important; }
+        
+        /* Estilo específico para resaltar el servicio de taxi */
+        .taxi-badge { background: black; color: yellow; padding: 2px 8px; border-radius: 5px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <button class="btn-admin-top" onclick="accessAdmin()">⚙️</button>
+    <div id="map"></div>
+
+    <div class="panel" id="main-panel">
+        <div class="handle" onclick="togglePanel()"></div>
+        
+        <div id="view-start">
+            <h2 style="color: #333;">Vibras Positivas <span class="taxi-badge">TAXI</span> 🚕</h2>
+            <button class="btn-yellow" onclick="goPassenger()">📍 PEDIR TAXI</button>
+            <button class="btn-blue" onclick="showView('view-driver')">🚕 MODO CONDUCTOR</button>
+        </div>
+
+        <div id="view-passenger" class="hidden">
+            <h2>Localizar Taxi</h2>
+            <input type="text" id="search-plate" style="border: 2px solid var(--primary); text-align:center;" placeholder="BUSCAR PLACA (EJ: ABC123)" oninput="searchTaxi()">
+            <input type="text" id="dest-input" placeholder="🏁 ¿A dónde vas? (Toca el mapa)" readonly>
+            
+            <div id="driver-selection" class="hidden" style="background: #fffbe6; padding: 15px; border: 1px solid #ffe58f; border-radius: 15px; margin: 10px 0;">
+                <p id="driver-info" style="text-align: center; font-weight: 600; margin-bottom: 10px;"></p>
+                <button id="btn-request-ws" class="btn-ws" onclick="requestTaxi()">📩 PEDIR POR WHATSAPP</button>
+                <button id="btn-call-direct" class="btn-blue" style="background: #333;">📞 LLAMAR AL TAXISTA</button>
+            </div>
+            <button class="btn-back" onclick="location.reload()">🔙 VOLVER</button>
+        </div>
+
+        <div id="view-driver" class="hidden">
+            <div id="driver-reg">
+                <h2>Registro de Taxista</h2>
+                <input type="text" id="d-name" placeholder="Tu Nombre Completo">
+                <input type="text" id="d-tel" placeholder="Número de WhatsApp">
+                <input type="text" id="d-plate" placeholder="Placa del Taxi">
+                <button class="btn-yellow" onclick="startTracking()">🚀 INICIAR TURNO</button>
+            </div>
+            <div id="driver-online" class="hidden">
+                <h2 style="color: var(--success);">ESTÁS EN LÍNEA ✅</h2>
+                <button id="btn-status" class="btn-yellow" onclick="toggleStatus()">MARCAR COMO OCUPADO</button>
+                <button class="btn-blue" style="background:var(--danger); color:white;" onclick="location.reload()">TERMINAR TURNO</button>
+            </div>
+            <button class="btn-back" onclick="showView('view-start')">🔙 VOLVER</button>
+        </div>
+
+        <div id="view-admin" class="hidden">
+            <h2>Panel de Control Taxi</h2>
+            <input type="text" id="a-plate" placeholder="Placa a Activar">
+            <button class="btn-yellow" onclick="activatePlate()">ACTIVAR 30 DÍAS</button>
+            <div class="table-container">
+                <table>
+                    <thead><tr><th>Placa</th><th>Días Rest.</th><th></th></tr></thead>
+                    <tbody id="admin-table-body"></tbody>
+                </table>
+            </div>
+            <button class="btn-back" onclick="showView('view-start')">🔙 VOLVER</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, get, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC6Mcmm-TBrFuTiQ0IjIHq9XD620DNsI",
+            authDomain: "motoapp-e4261.firebaseapp.com",
+            databaseURL: "https://motoapp-e4261-default-rtdb.firebaseio.com",
+            projectId: "motoapp-e4261",
+            storageBucket: "motoapp-e4261.appspot.com",
+            messagingSenderId: "305221084261",
+            appId: "1:305221084261:web:a9569768a356396f9a063d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Medellín por defecto (se puede ajustar a la ubicación de Distrileco si es necesario)
+        var map = L.map('map', { zoomControl: false }).setView([7.986, -75.193], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        var taxiLayer = L.layerGroup().addTo(map);
+        setTimeout(() => { map.invalidateSize(); }, 500);
+
+        let driversData = {};
+        let selectedDriver = null;
+        let passengerPos = [7.986, -75.193];
+        let myPlate = "";
+        let myStatus = "disponible";
+
+        window.togglePanel = () => {
+            const p = document.getElementById('main-panel');
+            p.style.height = (p.style.height === '80vh') ? '40vh' : '80vh';
+        };
+
+        window.showView = (id) => {
+            document.querySelectorAll('.panel > div').forEach(div => div.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        };
+
+        window.goPassenger = () => {
+            showView('view-passenger');
+            // Cambiado a la rama 'taxistas' para diferenciar de mototaxis
+            onValue(ref(db, 'taxistas/'), (snap) => {
+                taxiLayer.clearLayers();
+                driversData = {};
+                snap.forEach(child => {
+                    const d = child.val();
+                    driversData[child.key] = d;
+                    // Icono amarillo para taxis disponibles, gris/rojo para ocupados
+                    const iconUrl = d.estado === 'ocupado' 
+                        ? 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png' 
+                        : 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-yellow.png';
+                    const icon = L.icon({ iconUrl, iconSize: [25, 41], iconAnchor: [12, 41] });
+                    L.marker([d.lat, d.lng], { icon }).addTo(taxiLayer).on('click', () => {
+                        selectFromMap(d, child.key);
+                    });
+                });
+            });
+        };
+
+        function selectFromMap(d, plate) {
+            selectedDriver = { ...d, placa: plate };
+            const panel = document.getElementById('main-panel');
+            const selectionDiv = document.getElementById('driver-selection');
+            const infoP = document.getElementById('driver-info');
+            const btnWs = document.getElementById('btn-request-ws');
+            const btnCall = document.getElementById('btn-call-direct');
+
+            selectionDiv.classList.remove('hidden');
+            panel.style.height = '80vh';
+
+            if(d.estado === 'ocupado') {
+                infoP.innerHTML = `<span style="color:red;">🚕 TAXI OCUPADO (${plate})</span>`;
+                btnWs.innerText = "UNIDAD OCUPADA";
+                btnWs.className = "btn-disabled";
+                btnWs.disabled = true;
+                btnCall.classList.add('hidden');
+            } else {
+                infoP.innerHTML = `<span style="color:green;">🚕 ${d.nombre} - ${plate}</span>`;
+                btnWs.innerText = "📩 PEDIR POR WHATSAPP";
+                btnWs.className = "btn-ws";
+                btnWs.disabled = false;
+                btnCall.classList.remove('hidden');
+                btnCall.onclick = () => window.open("tel:" + d.telefono);
+            }
+        }
+
+        window.searchTaxi = () => {
+            const plate = document.getElementById('search-plate').value.toUpperCase().trim();
+            if(driversData[plate]) {
+                const d = driversData[plate];
+                map.flyTo([d.lat, d.lng], 18);
+                selectFromMap(d, plate);
+            }
+        };
+
+        window.requestTaxi = () => {
+            if(!selectedDriver || selectedDriver.estado === 'ocupado') return;
+            const dest = document.getElementById('dest-input').value;
+            const msg = `Hola ${selectedDriver.nombre}, solicito un servicio de Vibras Positivas TAXI 🚕. Mi ubicación actual: https://www.google.com/maps?q=${passengerPos[0]},${passengerPos[1]} Destino: ${dest || 'A convenir'}`;
+            window.open(`https://wa.me/57${selectedDriver.telefono}?text=${encodeURIComponent(msg)}`);
+        };
+
+        map.on('click', (e) => {
+            if(!document.getElementById('view-passenger').classList.contains('hidden')) {
+                if(window.destMarker) map.removeLayer(window.destMarker);
+                window.destMarker = L.marker(e.latlng, { icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-black.png', iconSize: [25, 41] }) }).addTo(map);
+                document.getElementById('dest-input').value = "Destino Seleccionado ✅";
+            }
+        });
+
+        // --- LÓGICA DE CONDUCTOR TAXI ---
+        window.startTracking = async () => {
+            myPlate = document.getElementById('d-plate').value.toUpperCase().trim();
+            const snap = await get(ref(db, 'usuarios_taxi/' + myPlate));
+            if(snap.exists() && new Date() < new Date(snap.val().vencimiento)) {
+                navigator.geolocation.watchPosition(p => {
+                    update(ref(db, 'taxistas/' + myPlate), { 
+                        nombre: document.getElementById('d-name').value, 
+                        telefono: document.getElementById('d-tel').value, 
+                        lat: p.coords.latitude, lng: p.coords.longitude, 
+                        estado: myStatus 
+                    });
+                }, null, { enableHighAccuracy: true });
+                document.getElementById('driver-reg').classList.add('hidden');
+                document.getElementById('driver-online').classList.remove('hidden');
+                localStorage.setItem('taxi-plate', myPlate);
+            } else { alert("Suscripción de taxi no activa. Contacte al administrador."); }
+        };
+
+        window.toggleStatus = () => {
+            myStatus = (myStatus === 'disponible') ? 'ocupado' : 'disponible';
+            const btn = document.getElementById('btn-status');
+            btn.innerText = (myStatus === 'ocupado') ? "MARCAR COMO DISPONIBLE" : "MARCAR COMO OCUPADO";
+            btn.className = (myStatus === 'ocupado') ? "btn-success" : "btn-yellow";
+            if(myPlate) update(ref(db, 'taxistas/' + myPlate), { estado: myStatus });
+        };
+
+        window.accessAdmin = () => { if(prompt("Clave Admin Vibras:") === "vp1965") { showView('view-admin'); cargarHistorial(); document.getElementById('main-panel').style.height = '80vh'; } };
+        
+        window.activatePlate = async () => {
+            const p = document.getElementById('a-plate').value.toUpperCase().trim();
+            let f = new Date(); f.setDate(f.getDate() + 30);
+            await set(ref(db, 'usuarios_taxi/' + p), { vencimiento: f.toISOString() });
+            alert("Placa de TAXI activada por 30 días");
+        };
+
+        function cargarHistorial() {
+            onValue(ref(db, 'usuarios_taxi/'), (snap) => {
+                const tableBody = document.getElementById('admin-table-body');
+                tableBody.innerHTML = "";
+                snap.forEach(child => {
+                    const plate = child.key;
+                    const dias = Math.ceil((new Date(child.val().vencimiento) - new Date()) / (1000 * 60 * 60 * 24));
+                    tableBody.innerHTML += `<tr><td>${plate}</td><td>${dias}d</td><td><button style="width:auto; padding:5px; background:none; color:red;" onclick="eliminarPlaca('${plate}')">🗑️</button></td></tr>`;
+                });
+            });
+        }
+        
+        window.eliminarPlaca = async (p) => { if(confirm("¿Retirar taxista?")) { await remove(ref(db, 'usuarios_taxi/' + p)); await remove(ref(db, 'taxistas/' + p)); } };
+
+        window.onload = () => {
+            document.getElementById('d-plate').value = localStorage.getItem('taxi-plate') || '';
+            navigator.geolocation.getCurrentPosition(p => passengerPos = [p.coords.latitude, p.coords.longitude]);
+        };
+    </script>
+</body>
+</html>
