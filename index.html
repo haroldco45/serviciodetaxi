@@ -45,7 +45,12 @@
         th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
         .hidden { display: none !important; }
         
-        /* Estilo específico para resaltar el servicio de taxi */
+        /* Estilo para el cuadro legal */
+        .legal-box { 
+            background: #f9f9f9; padding: 12px; border: 1px solid #ddd; border-radius: 12px; 
+            font-size: 12px; margin: 10px 0; text-align: left; line-height: 1.4;
+        }
+
         .taxi-badge { background: black; color: yellow; padding: 2px 8px; border-radius: 5px; font-weight: bold; }
     </style>
 </head>
@@ -82,7 +87,15 @@
                 <input type="text" id="d-name" placeholder="Tu Nombre Completo">
                 <input type="text" id="d-tel" placeholder="Número de WhatsApp">
                 <input type="text" id="d-plate" placeholder="Placa del Taxi">
-                <button class="btn-yellow" onclick="startTracking()">🚀 INICIAR TURNO</button>
+                
+                <div class="legal-box">
+                    <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                        <input type="checkbox" id="terms-check" style="width: 20px; height: 20px;" onchange="toggleRegButton()">
+                        <span>Acepto los <b>Términos, Condiciones y Exoneración de Responsabilidad Civil</b> de ASETEC HM. Entiendo que la plataforma es solo un canal tecnológico.</span>
+                    </label>
+                </div>
+
+                <button id="btn-start-reg" class="btn-disabled" onclick="startTracking()" disabled>🚀 INICIAR TURNO</button>
             </div>
             <div id="driver-online" class="hidden">
                 <h2 style="color: var(--success);">ESTÁS EN LÍNEA ✅</h2>
@@ -125,7 +138,6 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
-        // Medellín por defecto (se puede ajustar a la ubicación de Distrileco si es necesario)
         var map = L.map('map', { zoomControl: false }).setView([7.986, -75.193], 15);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
         var taxiLayer = L.layerGroup().addTo(map);
@@ -147,16 +159,27 @@
             document.getElementById(id).classList.remove('hidden');
         };
 
+        // Función para activar/desactivar botón de registro según el checkbox legal
+        window.toggleRegButton = () => {
+            const isChecked = document.getElementById('terms-check').checked;
+            const btn = document.getElementById('btn-start-reg');
+            if(isChecked) {
+                btn.disabled = false;
+                btn.className = "btn-yellow";
+            } else {
+                btn.disabled = true;
+                btn.className = "btn-disabled";
+            }
+        };
+
         window.goPassenger = () => {
             showView('view-passenger');
-            // Cambiado a la rama 'taxistas' para diferenciar de mototaxis
             onValue(ref(db, 'taxistas/'), (snap) => {
                 taxiLayer.clearLayers();
                 driversData = {};
                 snap.forEach(child => {
                     const d = child.val();
                     driversData[child.key] = d;
-                    // Icono amarillo para taxis disponibles, gris/rojo para ocupados
                     const iconUrl = d.estado === 'ocupado' 
                         ? 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png' 
                         : 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-yellow.png';
@@ -219,7 +242,6 @@
             }
         });
 
-        // --- LÓGICA DE CONDUCTOR TAXI ---
         window.startTracking = async () => {
             myPlate = document.getElementById('d-plate').value.toUpperCase().trim();
             const snap = await get(ref(db, 'usuarios_taxi/' + myPlate));
@@ -229,7 +251,9 @@
                         nombre: document.getElementById('d-name').value, 
                         telefono: document.getElementById('d-tel').value, 
                         lat: p.coords.latitude, lng: p.coords.longitude, 
-                        estado: myStatus 
+                        estado: myStatus,
+                        aceptoTerminos: true, // Registro legal del consentimiento
+                        fechaAceptacion: new Date().toLocaleString("es-CO")
                     });
                 }, null, { enableHighAccuracy: true });
                 document.getElementById('driver-reg').classList.add('hidden');
