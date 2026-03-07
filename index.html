@@ -45,7 +45,6 @@
         th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
         .hidden { display: none !important; }
         
-        /* Estilo para el cuadro legal */
         .legal-box { 
             background: #f9f9f9; padding: 12px; border: 1px solid #ddd; border-radius: 12px; 
             font-size: 12px; margin: 10px 0; text-align: left; line-height: 1.4;
@@ -159,7 +158,6 @@
             document.getElementById(id).classList.remove('hidden');
         };
 
-        // Función para activar/desactivar botón de registro según el checkbox legal
         window.toggleRegButton = () => {
             const isChecked = document.getElementById('terms-check').checked;
             const btn = document.getElementById('btn-start-reg');
@@ -180,9 +178,10 @@
                 snap.forEach(child => {
                     const d = child.val();
                     driversData[child.key] = d;
+                    // Cambio de color: ROJO si está ocupado, AZUL si está disponible
                     const iconUrl = d.estado === 'ocupado' 
                         ? 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png' 
-                        : 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-yellow.png';
+                        : 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png';
                     const icon = L.icon({ iconUrl, iconSize: [25, 41], iconAnchor: [12, 41] });
                     L.marker([d.lat, d.lng], { icon }).addTo(taxiLayer).on('click', () => {
                         selectFromMap(d, child.key);
@@ -252,7 +251,7 @@
                         telefono: document.getElementById('d-tel').value, 
                         lat: p.coords.latitude, lng: p.coords.longitude, 
                         estado: myStatus,
-                        aceptoTerminos: true, // Registro legal del consentimiento
+                        aceptoTerminos: true,
                         fechaAceptacion: new Date().toLocaleString("es-CO")
                     });
                 }, null, { enableHighAccuracy: true });
